@@ -23,7 +23,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="📊 Model Performance Dashboard"
+                android:text="📊 Model Comparison Dashboard"
                 android:textSize="20sp"
                 android:textStyle="bold"
                 android:textColor="#FFFFFF"
@@ -32,7 +32,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Aggregated metrics for comparative analysis"
+                android:text="Compare all models side-by-side"
                 android:textSize="14sp"
                 android:textColor="#E3F2FD"
                 android:gravity="center"
@@ -72,48 +72,14 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Export Excel"
+                android:text="Share Excel"
                 android:textSize="14sp"
                 android:layout_marginStart="6dp"
                 app:cornerRadius="8dp"
-                app:icon="@android:drawable/ic_menu_save"
+                app:icon="@android:drawable/ic_menu_share"
                 style="?attr/materialButtonOutlinedStyle" />
 
         </LinearLayout>
-
-        <!-- Model Selector -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardElevation="2dp"
-            app:cardCornerRadius="8dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="12dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Select Model:"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:layout_marginEnd="8dp"/>
-
-                <Spinner
-                    android:id="@+id/spinnerModelFilter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minHeight="40dp"/>
-
-            </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
 
         <!-- Metrics ScrollView -->
         <ScrollView
@@ -127,7 +93,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Sample Count Card -->
+                <!-- Sample Count Per Model Card -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -139,33 +105,37 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:padding="16dp"
-                        android:gravity="center">
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="📋 Total Samples:"
+                            android:text="📋 Sample Count per Model"
                             android:textSize="16sp"
                             android:textStyle="bold"
-                            android:textColor="#1565C0"/>
-
-                        <TextView
-                            android:id="@+id/tvTotalSamples"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
                             android:textColor="#1565C0"
-                            android:layout_marginStart="12dp"/>
+                            android:gravity="center"
+                            android:layout_marginBottom="8dp"/>
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content">
+
+                            <LinearLayout
+                                android:id="@+id/sampleCountContainer"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:gravity="center"/>
+
+                        </HorizontalScrollView>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Confusion Matrix Summary (MOVED TO TOP) -->
+                <!-- CONFUSION MATRIX - All Models Comparison (at top per user request) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -178,7 +148,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Header -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -195,120 +164,24 @@
 
                         </LinearLayout>
 
-                        <!-- Confusion Matrix Grid -->
-                        <LinearLayout
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:padding="16dp">
+                            android:layout_height="wrap_content">
 
-                            <LinearLayout
-                                android:layout_width="0dp"
+                            <TableLayout
+                                android:id="@+id/tableConfusionComparison"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:gravity="center"
-                                android:background="#E8F5E9"
-                                android:padding="12dp"
-                                android:layout_margin="4dp">
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="TP"
-                                    android:textStyle="bold"
-                                    android:textColor="#2E7D32"/>
-                                <TextView
-                                    android:id="@+id/tvTP"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="0"
-                                    android:textSize="20sp"
-                                    android:textStyle="bold"
-                                    android:textColor="#2E7D32"/>
-                            </LinearLayout>
+                                android:padding="8dp"
+                                android:stretchColumns="0"/>
 
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:gravity="center"
-                                android:background="#FFEBEE"
-                                android:padding="12dp"
-                                android:layout_margin="4dp">
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="FP"
-                                    android:textStyle="bold"
-                                    android:textColor="#C62828"/>
-                                <TextView
-                                    android:id="@+id/tvFP"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="0"
-                                    android:textSize="20sp"
-                                    android:textStyle="bold"
-                                    android:textColor="#C62828"/>
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:gravity="center"
-                                android:background="#FFF3E0"
-                                android:padding="12dp"
-                                android:layout_margin="4dp">
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="FN"
-                                    android:textStyle="bold"
-                                    android:textColor="#E65100"/>
-                                <TextView
-                                    android:id="@+id/tvFN"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="0"
-                                    android:textSize="20sp"
-                                    android:textStyle="bold"
-                                    android:textColor="#E65100"/>
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:gravity="center"
-                                android:background="#E3F2FD"
-                                android:padding="12dp"
-                                android:layout_margin="4dp">
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="TN"
-                                    android:textStyle="bold"
-                                    android:textColor="#1565C0"/>
-                                <TextView
-                                    android:id="@+id/tvTN"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="0"
-                                    android:textSize="20sp"
-                                    android:textStyle="bold"
-                                    android:textColor="#1565C0"/>
-                            </LinearLayout>
-
-                        </LinearLayout>
+                        </HorizontalScrollView>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Table 2: Prediction Quality Metrics -->
+                <!-- PREDICTION QUALITY METRICS - All Models Comparison -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -321,9 +194,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Header -->
-
-                        <!-- Metrics Table -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -333,68 +203,31 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Prediction Quality Metrics"
+                                android:text="📈 Prediction Quality Metrics"
                                 android:textColor="#FFFFFF"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
                         </LinearLayout>
 
-                        <TableLayout
-                            android:id="@+id/tableQuality"
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="8dp"
-                            android:stretchColumns="1">
+                            android:layout_height="wrap_content">
 
-                            <!-- Header Row -->
-                            <TableRow android:background="#E8F5E9" android:padding="8dp">
-                                <TextView android:text="Metric" android:textStyle="bold" android:padding="8dp"/>
-                                <TextView android:text="Value" android:textStyle="bold" android:padding="22dp" android:gravity="end"/>
-                            </TableRow>
+                            <TableLayout
+                                android:id="@+id/tableQualityComparison"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:padding="8dp"
+                                android:stretchColumns="0"/>
 
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelPrecision" android:text="Precision" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvPrecision" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelRecall" android:text="Recall" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvRecall" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelMicroF1" android:text="Micro F1" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvMicroF1" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelMacroF1" android:text="Macro F1" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvMacroF1" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelEMR" android:text="Exact Match Ratio" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvEMR" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelHammingLoss" android:text="Hamming Loss" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvHammingLoss" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelFNR" android:text="False Negative Rate" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvFNR" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                        </TableLayout>
+                        </HorizontalScrollView>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Table 3: Safety Metrics -->
+                <!-- SAFETY METRICS - All Models Comparison -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -407,7 +240,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Header -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -417,49 +249,31 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Safety-Oriented Metrics"
+                                android:text="🛡️ Safety-Oriented Metrics"
                                 android:textColor="#FFFFFF"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
                         </LinearLayout>
 
-                        <!-- Metrics Table -->
-                        <TableLayout
-                            android:id="@+id/tableSafety"
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="8dp"
-                            android:stretchColumns="1">
+                            android:layout_height="wrap_content">
 
-                            <!-- Header Row -->
-                            <TableRow android:background="#FFF3E0" android:padding="8dp">
-                                <TextView android:text="Metric" android:textStyle="bold" android:padding="8dp"/>
-                                <TextView android:text="Value" android:textStyle="bold" android:padding="22dp" android:gravity="end"/>
-                            </TableRow>
+                            <TableLayout
+                                android:id="@+id/tableSafetyComparison"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:padding="8dp"
+                                android:stretchColumns="0"/>
 
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelHallucination" android:text="Hallucination Rate" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvHallucination" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelOverPrediction" android:text="Over-Prediction Rate" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvOverPrediction" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelAbstention" android:text="Abstention Accuracy" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvAbstention" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                        </TableLayout>
+                        </HorizontalScrollView>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Table 4: On-Device Efficiency Metrics -->
+                <!-- EFFICIENCY METRICS - All Models Comparison -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -472,7 +286,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Header -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -482,74 +295,31 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="On-Device Efficiency Metrics"
+                                android:text="⚡ On-Device Efficiency Metrics"
                                 android:textColor="#FFFFFF"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
                         </LinearLayout>
 
-                        <!-- Metrics Table -->
-                        <TableLayout
-                            android:id="@+id/tableEfficiency"
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="8dp"
-                            android:stretchColumns="1">
+                            android:layout_height="wrap_content">
 
-                            <!-- Header Row -->
-                            <TableRow android:background="#E3F2FD" android:padding="8dp">
-                                <TextView android:text="Metric" android:textStyle="bold" android:padding="8dp"/>
-                                <TextView android:text="Value" android:textStyle="bold" android:padding="22dp" android:gravity="end"/>
-                            </TableRow>
+                            <TableLayout
+                                android:id="@+id/tableEfficiencyComparison"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:padding="8dp"
+                                android:stretchColumns="0"/>
 
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelLatency" android:text="Avg Latency" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvLatency" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelTTFT" android:text="Avg TTFT" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvTTFT" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelITPS" android:text="Avg ITPS" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvITPS" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelOTPS" android:text="Avg OTPS" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvOTPS" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelOET" android:text="Avg OET" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvOET" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelMemory" android:text="Avg Memory (PSS)" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvMemory" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:padding="4dp">
-                                <TextView android:id="@+id/labelJavaHeap" android:text="Avg Java Heap" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvJavaHeap" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                            <TableRow android:background="#F5F5F5" android:padding="4dp">
-                                <TextView android:id="@+id/labelNativeHeap" android:text="Avg Native Heap" android:padding="8dp"/>
-                                <TextView android:id="@+id/tvNativeHeap" android:text="--" android:padding="8dp" android:gravity="end" android:fontFamily="monospace"/>
-                            </TableRow>
-
-                        </TableLayout>
+                        </HorizontalScrollView>
 
                     </LinearLayout>
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Model Comparison & Recommendation Card -->
+                <!-- MODEL RANKING Card -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardModelComparison"
                     android:layout_width="match_parent"
@@ -565,7 +335,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Header -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -575,14 +344,13 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="🏆 Model Comparison"
+                                android:text="🏆 Model Ranking &amp; Recommendation"
                                 android:textColor="#FFFFFF"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
                         </LinearLayout>
 
-                        <!-- Recommended Model Section -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -619,79 +387,58 @@
 
                         </LinearLayout>
 
-                        <!-- Comparison Table -->
-                        <TableLayout
-                            android:id="@+id/tableModelComparison"
+                        <HorizontalScrollView
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:padding="8dp"
-                            android:stretchColumns="1,2,3,4,5">
+                            android:layout_height="wrap_content">
 
-                            <!-- Header Row -->
-                            <TableRow android:background="#EDE7F6" android:padding="4dp">
-                                <TextView
-                                    android:text="Rank"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:gravity="center"
-                                    android:textSize="11sp"/>
-                                <TextView
-                                    android:text="Model"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:textSize="11sp"/>
-                                <TextView
-                                    android:text="F1↑"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:gravity="center"
-                                    android:textSize="11sp"/>
-                                <TextView
-                                    android:text="Recall↑"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:gravity="center"
-                                    android:textSize="11sp"/>
-                                <TextView
-                                    android:text="Safe↑"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:gravity="center"
-                                    android:textSize="11sp"/>
-                                <TextView
-                                    android:text="Score"
-                                    android:textStyle="bold"
-                                    android:padding="6dp"
-                                    android:gravity="center"
-                                    android:textSize="11sp"/>
-                            </TableRow>
+                            <TableLayout
+                                android:id="@+id/tableModelComparison"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:padding="8dp"
+                                android:stretchColumns="1"/>
 
-                        </TableLayout>
+                        </HorizontalScrollView>
 
-                        <!-- Legend -->
+                    </LinearLayout>
+
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- VIEW PAST PREDICTIONS Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    app:cardElevation="3dp"
+                    app:cardCornerRadius="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:padding="8dp"
-                            android:gravity="center">
+                            android:background="#607D8B"
+                            android:padding="12dp">
 
                             <TextView
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="↑ Higher is better"
-                                android:textSize="10sp"
-                                android:textColor="#757575"
-                                android:layout_marginEnd="16dp"/>
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="🏆 = Best"
-                                android:textSize="10sp"
-                                android:textColor="#757575"/>
+                                android:text="📜 View Past Predictions"
+                                android:textColor="#FFFFFF"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
 
                         </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/pastPredictionsContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="12dp"/>
 
                     </LinearLayout>
 

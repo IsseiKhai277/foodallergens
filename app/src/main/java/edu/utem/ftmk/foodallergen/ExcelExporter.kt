@@ -1,6 +1,7 @@
 package edu.utem.ftmk.foodallergen
 
 import android.content.Context
+import android.net.Uri
 import android.os.Environment
 import android.util.Log
 import org.apache.poi.ss.usermodel.*
@@ -23,7 +24,83 @@ import java.util.*
 object ExcelExporter {
 
     /**
-     * Export prediction results to Excel file
+     * Export prediction results to a user-selected URI location
+     * 
+     * @param context Application context
+     * @param uri The URI of the file to write to (from SAF file picker)
+     * @param foodDataByModel Map of model name to list of food data
+     * @return Result with success or error
+     */
+    fun exportToUri(
+        context: Context,
+        uri: Uri,
+        foodDataByModel: Map<String, List<FoodData>>
+    ): Result<Unit> {
+        return try {
+            val workbook = XSSFWorkbook()
+            
+            // Create a sheet for each model
+            foodDataByModel.forEach { (modelName, foodList) ->
+                createModelSheet(workbook, modelName, foodList)
+            }
+            
+            // Create summary sheet
+            createSummarySheet(workbook, foodDataByModel)
+            
+            // Write to user-selected location via ContentResolver
+            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                workbook.write(outputStream)
+            } ?: throw Exception("Cannot open output stream for selected location")
+            
+            workbook.close()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("ExcelExporter", "Error exporting to Uri", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Export prediction results to a specific file (for sharing)
+     * 
+     * @param context Application context
+     * @param file The file to write to
+     * @param foodDataByModel Map of model name to list of food data
+     * @return Result with success or error
+     */
+    fun exportToFile(
+        context: Context,
+        file: File,
+        foodDataByModel: Map<String, List<FoodData>>
+    ): Result<Unit> {
+        return try {
+            val workbook = XSSFWorkbook()
+            
+            // Create a sheet for each model
+            foodDataByModel.forEach { (modelName, foodList) ->
+                createModelSheet(workbook, modelName, foodList)
+            }
+            
+            // Create summary sheet
+            createSummarySheet(workbook, foodDataByModel)
+            
+            // Write to file
+            FileOutputStream(file).use { outputStream ->
+                workbook.write(outputStream)
+            }
+            
+            workbook.close()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("ExcelExporter", "Error exporting to file", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Export prediction results to Excel file (legacy method - saves to Documents folder)
      * 
      * @param context Application context
      * @param foodDataByModel Map of model name to list of food data

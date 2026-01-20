@@ -316,9 +316,15 @@ class PredictionFragment : Fragment() {
                     // Check if fragment is still attached
                     if (!isAdded || context == null) break
                     
-                    // Update progress
-                    tvProgress.text = "Predicting ${index + 1}/$totalItems..."
+                    // Update progress and show indicator on current item
+                    tvProgress.text = "Predicting ${index + 1}/$totalItems: ${food.name.take(20)}..."
                     progressBar.progress = index
+                    
+                    // Show visual indicator on the item being predicted
+                    foodAdapter.setPredictingPosition(index)
+                    
+                    // Scroll to make the item visible
+                    recyclerView.smoothScrollToPosition(index)
 
                     // Perform prediction in background
                     val updatedFood = withContext(Dispatchers.Default) {
@@ -327,6 +333,9 @@ class PredictionFragment : Fragment() {
 
                     // Check again after background work
                     if (!isAdded || context == null) break
+                    
+                    // Clear indicator and update food item
+                    foodAdapter.clearPredictingPosition()
                     
                     // Update UI on main thread
                     foodAdapter.updateFood(index, updatedFood)
@@ -391,6 +400,7 @@ class PredictionFragment : Fragment() {
                 btnPredictAll.isEnabled = true
                 btnLoadDataSet.isEnabled = true
                 progressBar.visibility = View.GONE
+                foodAdapter.clearPredictingPosition()
             }
         }
     }
@@ -400,13 +410,20 @@ class PredictionFragment : Fragment() {
             try {
                 if (!isAdded || context == null) return@launch
                 
-                tvProgress.text = "Predicting ${food.name}..."
+                tvProgress.text = "Predicting: ${food.name.take(25)}..."
+                
+                // Show indicator on this item
+                foodAdapter.setPredictingPosition(position)
+                recyclerView.smoothScrollToPosition(position)
 
                 val updatedFood = withContext(Dispatchers.Default) {
                     performPrediction(food)
                 }
 
                 if (!isAdded || context == null) return@launch
+                
+                // Clear indicator
+                foodAdapter.clearPredictingPosition()
                 
                 foodAdapter.updateFood(position, updatedFood)
 
@@ -449,6 +466,9 @@ class PredictionFragment : Fragment() {
                     }
                     tvProgress.text = "Prediction error"
                 }
+            } finally {
+                // Always clear the indicator
+                foodAdapter.clearPredictingPosition()
             }
         }
     }

@@ -5,6 +5,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
@@ -22,11 +24,15 @@ import androidx.recyclerview.widget.RecyclerView
  * - Color-codes predictions (green=correct, orange=incorrect)
  * - Shows performance metrics including model name
  * - Supports click handling for individual predictions
+ * - Visual indicator for items being predicted
  */
 class FoodAdapter(
     private val foodList: MutableList<FoodData>,
     private val onPredictClick: (FoodData, Int) -> Unit
 ) : RecyclerView.Adapter<FoodAdapter.FoodViewHolder>() {
+
+    // Track which item is currently being predicted (-1 = none)
+    private var predictingPosition: Int = -1
 
     inner class FoodViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val tvFoodName: TextView = itemView.findViewById(R.id.tvFoodName)
@@ -34,7 +40,9 @@ class FoodAdapter(
         val tvMappedAllergens: TextView = itemView.findViewById(R.id.tvMappedAllergens)
         val tvPredictedAllergens: TextView = itemView.findViewById(R.id.tvPredictedAllergens)
         val tvMetrics: TextView = itemView.findViewById(R.id.tvMetrics)
-
+        val predictionIndicator: LinearLayout = itemView.findViewById(R.id.predictionIndicator)
+        val progressPredicting: ProgressBar = itemView.findViewById(R.id.progressPredicting)
+        val tvPredictingStatus: TextView = itemView.findViewById(R.id.tvPredictingStatus)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FoodViewHolder {
@@ -45,6 +53,14 @@ class FoodAdapter(
 
     override fun onBindViewHolder(holder: FoodViewHolder, position: Int) {
         val food = foodList[position]
+
+        // Show/hide prediction indicator
+        if (position == predictingPosition) {
+            holder.predictionIndicator.visibility = View.VISIBLE
+            holder.tvPredictingStatus.text = "🔮 Predicting allergens for: ${food.name.take(30)}..."
+        } else {
+            holder.predictionIndicator.visibility = View.GONE
+        }
 
         holder.tvFoodName.text = food.name
         holder.tvIngredients.text = "Ingredients: ${food.ingredients}"
@@ -126,6 +142,40 @@ class FoodAdapter(
         foodList[position] = updatedFood
         notifyItemChanged(position)
     }
+
+    /**
+     * Set the position of item currently being predicted
+     * Shows visual indicator on that item
+     */
+    fun setPredictingPosition(position: Int) {
+        val oldPosition = predictingPosition
+        predictingPosition = position
+        
+        // Update old position to hide indicator
+        if (oldPosition >= 0 && oldPosition < foodList.size) {
+            notifyItemChanged(oldPosition)
+        }
+        // Update new position to show indicator
+        if (position >= 0 && position < foodList.size) {
+            notifyItemChanged(position)
+        }
+    }
+
+    /**
+     * Clear the predicting indicator
+     */
+    fun clearPredictingPosition() {
+        val oldPosition = predictingPosition
+        predictingPosition = -1
+        if (oldPosition >= 0 && oldPosition < foodList.size) {
+            notifyItemChanged(oldPosition)
+        }
+    }
+
+    /**
+     * Get current predicting position
+     */
+    fun getPredictingPosition(): Int = predictingPosition
 
     /**
      * Normalize allergen string for comparison

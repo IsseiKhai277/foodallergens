@@ -16,6 +16,35 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Prediction Status Indicator -->
+        <LinearLayout
+            android:id="@+id/predictionIndicator"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:background="#FFF3E0"
+            android:padding="8dp"
+            android:gravity="center"
+            android:visibility="gone">
+
+            <ProgressBar
+                android:id="@+id/progressPredicting"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginEnd="8dp"
+                style="?android:attr/progressBarStyleSmall"/>
+
+            <TextView
+                android:id="@+id/tvPredictingStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🔮 Predicting allergens..."
+                android:textColor="#E65100"
+                android:textStyle="bold"
+                android:textSize="12sp"/>
+
+        </LinearLayout>
+
         <!-- Food Name Header with Accent Bar -->
         <RelativeLayout
             android:layout_width="match_parent"

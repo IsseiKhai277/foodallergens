@@ -1,23 +1,33 @@
 package edu.utem.ftmk.foodallergen
 
+import android.app.Dialog
+import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.Spinner
-import android.widget.TextView
-import android.widget.AdapterView
+import android.view.Window
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
-import android.graphics.Typeface
+import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.*
 
 /**
  * BITP 3453 Mobile Application Development
@@ -26,8 +36,8 @@ import kotlinx.coroutines.launch
  * @author Emaliana Kasmuri, FTMK, UTeM
  *
  * Purpose:
- * Dashboard Fragment - Displays structured metrics in tabular format
- * for comparative analysis and project reports.
+ * Dashboard Fragment - Displays all model metrics side-by-side in comparison tables
+ * for easy comparative analysis across all models.
  */
 class DashboardFragment : Fragment() {
 
@@ -52,38 +62,14 @@ class DashboardFragment : Fragment() {
     // Views
     private lateinit var btnRefresh: MaterialButton
     private lateinit var btnExport: MaterialButton
-    private lateinit var spinnerModelFilter: Spinner
+    private lateinit var sampleCountContainer: LinearLayout
+    private lateinit var pastPredictionsContainer: LinearLayout
 
-    // Metric TextViews - Quality
-    private lateinit var tvTotalSamples: TextView
-    private lateinit var tvPrecision: TextView
-    private lateinit var tvRecall: TextView
-    private lateinit var tvMicroF1: TextView
-    private lateinit var tvMacroF1: TextView
-    private lateinit var tvEMR: TextView
-    private lateinit var tvHammingLoss: TextView
-    private lateinit var tvFNR: TextView
-
-    // Metric TextViews - Safety
-    private lateinit var tvHallucination: TextView
-    private lateinit var tvOverPrediction: TextView
-    private lateinit var tvAbstention: TextView
-
-    // Metric TextViews - Efficiency
-    private lateinit var tvLatency: TextView
-    private lateinit var tvTTFT: TextView
-    private lateinit var tvITPS: TextView
-    private lateinit var tvOTPS: TextView
-    private lateinit var tvOET: TextView
-    private lateinit var tvJavaHeap: TextView
-    private lateinit var tvNativeHeap: TextView
-    private lateinit var tvMemory: TextView
-
-    // Confusion Matrix
-    private lateinit var tvTP: TextView
-    private lateinit var tvFP: TextView
-    private lateinit var tvFN: TextView
-    private lateinit var tvTN: TextView
+    // Comparison Tables
+    private lateinit var tableQualityComparison: TableLayout
+    private lateinit var tableConfusionComparison: TableLayout
+    private lateinit var tableSafetyComparison: TableLayout
+    private lateinit var tableEfficiencyComparison: TableLayout
 
     // Model Comparison
     private lateinit var cardModelComparison: MaterialCardView
@@ -92,20 +78,43 @@ class DashboardFragment : Fragment() {
     private lateinit var tableModelComparison: TableLayout
 
     private var dataByModel: Map<String, List<FoodData>> = emptyMap()
-    private var currentModel: String = "All Models"
     private var isDataLoaded: Boolean = false
 
     /**
-     * Data class to hold model comparison metrics
+     * Data class to hold model metrics for comparison
      */
-    data class ModelScore(
+    data class ModelMetrics(
         val modelName: String,
         val shortName: String,
-        val microF1: Double,
+        val sampleCount: Int,
+        // Quality metrics
+        val precision: Double,
         val recall: Double,
-        val safetyScore: Double,  // 100 - hallucinationRate
-        val overallScore: Double,
-        val sampleCount: Int
+        val microF1: Double,
+        val macroF1: Double,
+        val emr: Double,
+        val hammingLoss: Double,
+        val fnr: Double,
+        // Confusion matrix
+        val tp: Int,
+        val fp: Int,
+        val fn: Int,
+        val tn: Int,
+        // Safety metrics
+        val hallucinationRate: Double,
+        val overPredictionRate: Double,
+        val abstentionAccuracy: Double,
+        // Efficiency metrics
+        val avgLatency: Long,
+        val avgTTFT: Long,
+        val avgITPS: Long,
+        val avgOTPS: Long,
+        val avgOET: Long,
+        val avgMemory: Long,
+        val avgJavaHeap: Long,
+        val avgNativeHeap: Long,
+        // Overall score for ranking
+        val overallScore: Double
     )
 
     override fun onCreateView(
@@ -126,38 +135,14 @@ class DashboardFragment : Fragment() {
     private fun initViews(view: View) {
         btnRefresh = view.findViewById(R.id.btnRefresh)
         btnExport = view.findViewById(R.id.btnExport)
-        spinnerModelFilter = view.findViewById(R.id.spinnerModelFilter)
+        sampleCountContainer = view.findViewById(R.id.sampleCountContainer)
+        pastPredictionsContainer = view.findViewById(R.id.pastPredictionsContainer)
 
-        // Quality metrics
-        tvTotalSamples = view.findViewById(R.id.tvTotalSamples)
-        tvPrecision = view.findViewById(R.id.tvPrecision)
-        tvRecall = view.findViewById(R.id.tvRecall)
-        tvMicroF1 = view.findViewById(R.id.tvMicroF1)
-        tvMacroF1 = view.findViewById(R.id.tvMacroF1)
-        tvEMR = view.findViewById(R.id.tvEMR)
-        tvHammingLoss = view.findViewById(R.id.tvHammingLoss)
-        tvFNR = view.findViewById(R.id.tvFNR)
-
-        // Safety metrics
-        tvHallucination = view.findViewById(R.id.tvHallucination)
-        tvOverPrediction = view.findViewById(R.id.tvOverPrediction)
-        tvAbstention = view.findViewById(R.id.tvAbstention)
-
-        // Efficiency metrics
-        tvLatency = view.findViewById(R.id.tvLatency)
-        tvTTFT = view.findViewById(R.id.tvTTFT)
-        tvITPS = view.findViewById(R.id.tvITPS)
-        tvOTPS = view.findViewById(R.id.tvOTPS)
-        tvOET = view.findViewById(R.id.tvOET)
-        tvJavaHeap = view.findViewById(R.id.tvJavaHeap)
-        tvNativeHeap = view.findViewById(R.id.tvNativeHeap)
-        tvMemory = view.findViewById(R.id.tvMemory)
-
-        // Confusion matrix
-        tvTP = view.findViewById(R.id.tvTP)
-        tvFP = view.findViewById(R.id.tvFP)
-        tvFN = view.findViewById(R.id.tvFN)
-        tvTN = view.findViewById(R.id.tvTN)
+        // Comparison tables
+        tableQualityComparison = view.findViewById(R.id.tableQualityComparison)
+        tableConfusionComparison = view.findViewById(R.id.tableConfusionComparison)
+        tableSafetyComparison = view.findViewById(R.id.tableSafetyComparison)
+        tableEfficiencyComparison = view.findViewById(R.id.tableEfficiencyComparison)
 
         // Model comparison
         cardModelComparison = view.findViewById(R.id.cardModelComparison)
@@ -167,7 +152,6 @@ class DashboardFragment : Fragment() {
     }
 
     private fun setupListeners() {
-        // Disable export button initially until data is loaded
         btnExport.isEnabled = false
         
         btnRefresh.setOnClickListener {
@@ -185,20 +169,9 @@ class DashboardFragment : Fragment() {
                 ).show()
             }
         }
-
-        spinnerModelFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val selectedItem = parent?.getItemAtPosition(position).toString()
-                currentModel = selectedItem
-                updateMetricsDisplay()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
     }
 
     fun loadDashboardData() {
-        // Check if view is available before accessing viewLifecycleOwner
         if (!isAdded || view == null) {
             Log.w("DashboardFragment", "Cannot load data - Fragment view not available")
             return
@@ -208,13 +181,11 @@ class DashboardFragment : Fragment() {
             try {
                 Log.d("DashboardFragment", "loadDashboardData called")
                 
-                // Double-check view is still available after coroutine launch
                 if (!isAdded || view == null) {
                     Log.w("DashboardFragment", "View destroyed after coroutine launch")
                     return@launch
                 }
                 
-                tvTotalSamples.text = "Loading..."
                 btnExport.isEnabled = false
                 isDataLoaded = false
 
@@ -222,7 +193,6 @@ class DashboardFragment : Fragment() {
 
                 if (result.isFailure) {
                     Log.e("DashboardFragment", "Failed to load data", result.exceptionOrNull())
-                    tvTotalSamples.text = "Error"
                     btnExport.isEnabled = false
                     android.widget.Toast.makeText(
                         requireContext(),
@@ -237,41 +207,33 @@ class DashboardFragment : Fragment() {
 
                 if (dataByModel.isEmpty()) {
                     Log.w("DashboardFragment", "No data found in Firestore")
-                    tvTotalSamples.text = "No data"
                     btnExport.isEnabled = false
                     android.widget.Toast.makeText(
                         requireContext(),
                         "No predictions found. Please run predictions first.",
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
+                    showEmptyState()
                     return@launch
                 }
 
-                // Setup model filter spinner
-                val modelOptions = mutableListOf("All Models")
-                modelOptions.addAll(dataByModel.keys.map { 
-                    it.substringBefore("-Q").substringBefore(".gguf") 
-                })
-                Log.d("DashboardFragment", "Model options: $modelOptions")
-
-                val adapter = ArrayAdapter(
-                    requireContext(),
-                    android.R.layout.simple_spinner_item,
-                    modelOptions
-                )
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                spinnerModelFilter.adapter = adapter
-
                 isDataLoaded = true
                 btnExport.isEnabled = true
-                updateMetricsDisplay()
                 
-                // Update model comparison table
-                updateModelComparison()
+                // Calculate metrics for all models
+                val allModelMetrics = calculateAllModelMetrics()
+                
+                // Update all comparison tables
+                updateSampleCountDisplay(allModelMetrics)
+                updateQualityComparisonTable(allModelMetrics)
+                updateConfusionComparisonTable(allModelMetrics)
+                updateSafetyComparisonTable(allModelMetrics)
+                updateEfficiencyComparisonTable(allModelMetrics)
+                updateModelRanking(allModelMetrics)
+                updatePastPredictionsButtons()
 
             } catch (e: Exception) {
                 Log.e("DashboardFragment", "Error loading dashboard", e)
-                tvTotalSamples.text = "Error"
                 btnExport.isEnabled = false
                 isDataLoaded = false
                 android.widget.Toast.makeText(
@@ -283,66 +245,37 @@ class DashboardFragment : Fragment() {
         }
     }
 
-    private fun updateMetricsDisplay() {
-        Log.d("DashboardFragment", "updateMetricsDisplay called, currentModel=$currentModel")
+    private fun showEmptyState() {
+        sampleCountContainer.removeAllViews()
+        tableQualityComparison.removeAllViews()
+        tableConfusionComparison.removeAllViews()
+        tableSafetyComparison.removeAllViews()
+        tableEfficiencyComparison.removeAllViews()
+        pastPredictionsContainer.removeAllViews()
         
-        if (dataByModel.isEmpty()) {
-            Log.w("DashboardFragment", "dataByModel is empty")
-            setEmptyState()
-            return
+        val emptyText = TextView(requireContext()).apply {
+            text = "No prediction data available.\nRun predictions first."
+            textSize = 14f
+            setTextColor(0xFF757575.toInt())
+            gravity = android.view.Gravity.CENTER
+            setPadding(16, 32, 16, 32)
         }
-
-        // Get food list based on selected model
-        val foodList = if (currentModel == "All Models") {
-            dataByModel.values.flatten()
-        } else {
-            // Find the matching model by short name
-            dataByModel.entries.find { 
-                it.key.substringBefore("-Q").substringBefore(".gguf") == currentModel 
-            }?.value ?: emptyList()
-        }
-
-        Log.d("DashboardFragment", "Food list size: ${foodList.size}")
-        
-        if (foodList.isEmpty()) {
-            Log.w("DashboardFragment", "Food list is empty after filtering")
-            setEmptyState()
-            return
-        }
-
-        calculateAndDisplayMetrics(foodList)
+        sampleCountContainer.addView(emptyText)
     }
 
-    private fun setEmptyState() {
-        tvTotalSamples.text = "0"
-        tvPrecision.text = "--"
-        tvRecall.text = "--"
-        tvMicroF1.text = "--"
-        tvMacroF1.text = "--"
-        tvEMR.text = "--"
-        tvHammingLoss.text = "--"
-        tvFNR.text = "--"
-        tvHallucination.text = "--"
-        tvOverPrediction.text = "--"
-        tvAbstention.text = "--"
-        tvLatency.text = "--"
-        tvTTFT.text = "--"
-        tvITPS.text = "--"
-        tvOTPS.text = "--"
-        tvOET.text = "--"
-        tvJavaHeap.text = "--"
-        tvNativeHeap.text = "--"
-        tvMemory.text = "--"
-        tvTP.text = "0"
-        tvFP.text = "0"
-        tvFN.text = "0"
-        tvTN.text = "0"
+    /**
+     * Calculate metrics for all models
+     */
+    private fun calculateAllModelMetrics(): List<ModelMetrics> {
+        return dataByModel.map { (modelName, foodList) ->
+            calculateMetricsForModel(modelName, foodList)
+        }.sortedByDescending { it.overallScore }
     }
 
-    private fun calculateAndDisplayMetrics(foodList: List<FoodData>) {
-        Log.d("DashboardFragment", "calculateAndDisplayMetrics called with ${foodList.size} items")
-        
-        // Aggregate confusion matrix counts from stored data
+    /**
+     * Calculate comprehensive metrics for a single model
+     */
+    private fun calculateMetricsForModel(modelName: String, foodList: List<FoodData>): ModelMetrics {
         var totalTP = 0
         var totalFP = 0
         var totalFN = 0
@@ -357,19 +290,16 @@ class DashboardFragment : Fragment() {
         var sumNativeHeap = 0L
         var sumMemory = 0L
 
-        // For F1 Macro calculation - track per-allergen counts
         val perAllergenCounts = allAllergens.associateWith {
             mutableMapOf("tp" to 0, "fp" to 0, "fn" to 0, "tn" to 0)
         }.toMutableMap()
 
-        // Safety metrics accumulators
         var hallucinationCount = 0
         var overPredictionCount = 0
         var abstentionTotal = 0
         var abstentionCorrect = 0
 
         foodList.forEach { food ->
-            // Aggregate confusion matrix from stored counts
             food.qualityMetrics?.let { qm ->
                 totalTP += qm.truePositives
                 totalFP += qm.falsePositives
@@ -389,7 +319,6 @@ class DashboardFragment : Fragment() {
                 sumMemory += m.totalPssKb
             }
 
-            // Calculate per-allergen counts for F1 Macro
             val predSet = normalizeAllergenString(food.predictedAllergens)
             val truthSet = normalizeAllergenString(food.allergensMapped)
 
@@ -404,7 +333,6 @@ class DashboardFragment : Fragment() {
                 }
             }
 
-            // Calculate safety metrics on-the-fly
             if (hasHallucination(food.predictedAllergens, food.ingredients)) {
                 hallucinationCount++
             }
@@ -412,7 +340,6 @@ class DashboardFragment : Fragment() {
                 overPredictionCount++
             }
 
-            // Abstention accuracy
             val groundTruthEmpty = truthSet.isEmpty()
             if (groundTruthEmpty) {
                 abstentionTotal++
@@ -424,28 +351,16 @@ class DashboardFragment : Fragment() {
 
         val n = foodList.size
 
-        // Calculate metrics on-the-fly from aggregated counts
         val precision = if (totalTP + totalFP > 0) totalTP.toDouble() / (totalTP + totalFP) else 0.0
         val recall = if (totalTP + totalFN > 0) totalTP.toDouble() / (totalTP + totalFN) else 0.0
-
-        // Micro F1: 2TP / (2TP + FP + FN)
         val microF1 = if (2 * totalTP + totalFP + totalFN > 0) {
             (2.0 * totalTP) / (2.0 * totalTP + totalFP + totalFN)
         } else 0.0
-
-        // Macro F1: Average of per-allergen F1 scores
         val macroF1 = calculateF1Macro(perAllergenCounts)
-
-        // EMR: Exact Match Ratio
         val emr = if (n > 0) (exactMatches.toDouble() / n) * 100.0 else 0.0
-
-        // Hamming Loss: (FP + FN) / (N × L)
         val hammingLoss = if (n > 0) (totalFP + totalFN).toDouble() / (n * 9) else 0.0
-
-        // FNR: FN / (TP + FN)
         val fnr = if (totalTP + totalFN > 0) totalFN.toDouble() / (totalTP + totalFN) else 0.0
 
-        // Safety metrics
         val hallucinationRate = if (n > 0) (hallucinationCount.toDouble() / n) * 100.0 else 0.0
         val overPredictionRate = if (n > 0) (overPredictionCount.toDouble() / n) * 100.0 else 0.0
         val abstentionAccuracy = if (abstentionTotal > 0) (abstentionCorrect.toDouble() / abstentionTotal) * 100.0 else 100.0
@@ -459,38 +374,39 @@ class DashboardFragment : Fragment() {
         val avgNativeHeap = if (n > 0) sumNativeHeap / n else 0L
         val avgMemory = if (n > 0) sumMemory / n else 0L
 
-        // Update UI
-        tvTotalSamples.text = n.toString()
+        val safetyScore = 100.0 - hallucinationRate
+        val overallScore = (recall * 40) + (microF1 * 35) + (safetyScore / 100.0 * 25)
 
-        // Quality metrics
-        tvPrecision.text = String.format("%.4f", precision)
-        tvRecall.text = String.format("%.4f", recall)
-        tvMicroF1.text = String.format("%.2f%%", microF1 * 100)
-        tvMacroF1.text = String.format("%.2f%%", macroF1 * 100)
-        tvEMR.text = String.format("%.2f%%", emr)
-        tvHammingLoss.text = String.format("%.4f", hammingLoss)
-        tvFNR.text = String.format("%.2f%%", fnr * 100)
+        val shortName = modelName.substringBefore("-Q").substringBefore(".gguf")
 
-        // Safety metrics
-        tvHallucination.text = String.format("%.2f%%", hallucinationRate)
-        tvOverPrediction.text = String.format("%.2f%%", overPredictionRate)
-        tvAbstention.text = String.format("%.2f%%", abstentionAccuracy)
-
-        // Efficiency metrics
-        tvLatency.text = String.format("%d ms", avgLatency)
-        tvTTFT.text = String.format("%d ms", avgTTFT)
-        tvITPS.text = String.format("%d tok/s", avgITPS)
-        tvOTPS.text = String.format("%d tok/s", avgOTPS)
-        tvOET.text = String.format("%d ms", avgOET)
-        tvJavaHeap.text = String.format("%d KB", avgJavaHeap)
-        tvNativeHeap.text = String.format("%d KB", avgNativeHeap)
-        tvMemory.text = String.format("%d KB", avgMemory)
-
-        // Confusion matrix
-        tvTP.text = totalTP.toString()
-        tvFP.text = totalFP.toString()
-        tvFN.text = totalFN.toString()
-        tvTN.text = totalTN.toString()
+        return ModelMetrics(
+            modelName = modelName,
+            shortName = shortName,
+            sampleCount = n,
+            precision = precision,
+            recall = recall,
+            microF1 = microF1,
+            macroF1 = macroF1,
+            emr = emr,
+            hammingLoss = hammingLoss,
+            fnr = fnr,
+            tp = totalTP,
+            fp = totalFP,
+            fn = totalFN,
+            tn = totalTN,
+            hallucinationRate = hallucinationRate,
+            overPredictionRate = overPredictionRate,
+            abstentionAccuracy = abstentionAccuracy,
+            avgLatency = avgLatency,
+            avgTTFT = avgTTFT,
+            avgITPS = avgITPS,
+            avgOTPS = avgOTPS,
+            avgOET = avgOET,
+            avgMemory = avgMemory,
+            avgJavaHeap = avgJavaHeap,
+            avgNativeHeap = avgNativeHeap,
+            overallScore = overallScore
+        )
     }
 
     private fun calculateF1Macro(perAllergenCounts: Map<String, Map<String, Int>>): Double {
@@ -503,6 +419,489 @@ class DashboardFragment : Fragment() {
             if (precision + recall > 0) 2 * precision * recall / (precision + recall) else 0.0
         }
         return if (f1Scores.isNotEmpty()) f1Scores.average() else 0.0
+    }
+
+    /**
+     * Update sample count display with chips for each model
+     */
+    private fun updateSampleCountDisplay(metrics: List<ModelMetrics>) {
+        sampleCountContainer.removeAllViews()
+        
+        metrics.forEach { m ->
+            val chip = TextView(requireContext()).apply {
+                text = "${m.shortName}\n${m.sampleCount}"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                setTextColor(0xFF1565C0.toInt())
+                setBackgroundColor(0xFFE3F2FD.toInt())
+                setPadding(24, 16, 24, 16)
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                params.setMargins(8, 0, 8, 0)
+                layoutParams = params
+            }
+            sampleCountContainer.addView(chip)
+        }
+    }
+
+    /**
+     * Update quality metrics comparison table
+     * Transposed: Models as rows, Metrics as columns
+     */
+    private fun updateQualityComparisonTable(metrics: List<ModelMetrics>) {
+        tableQualityComparison.removeAllViews()
+        
+        val context = requireContext()
+        
+        // Header row with metric names
+        val headerRow = TableRow(context).apply {
+            setBackgroundColor(0xFFE8F5E9.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        headerRow.addView(createHeaderCell("Model"))
+        listOf("Precision", "Recall", "Micro F1", "Macro F1", "EMR", "Hamming Loss", "FNR").forEach {
+            headerRow.addView(createHeaderCell(it))
+        }
+        tableQualityComparison.addView(headerRow)
+        
+        // Model rows (each model is a row)
+        metrics.forEachIndexed { index, m ->
+            val row = TableRow(context).apply {
+                if (index % 2 == 1) setBackgroundColor(0xFFF5F5F5.toInt())
+                setPadding(4, 4, 4, 4)
+            }
+            
+            row.addView(createModelNameCell(m.shortName))
+            row.addView(createValueCell(String.format("%.4f", m.precision)))
+            row.addView(createValueCell(String.format("%.4f", m.recall)))
+            row.addView(createValueCell(String.format("%.2f%%", m.microF1 * 100)))
+            row.addView(createValueCell(String.format("%.2f%%", m.macroF1 * 100)))
+            row.addView(createValueCell(String.format("%.2f%%", m.emr)))
+            row.addView(createValueCell(String.format("%.4f", m.hammingLoss)))
+            row.addView(createValueCell(String.format("%.2f%%", m.fnr * 100)))
+            
+            tableQualityComparison.addView(row)
+        }
+    }
+
+    /**
+     * Update confusion matrix comparison table
+     * Transposed: Models as rows, Metrics as columns
+     */
+    private fun updateConfusionComparisonTable(metrics: List<ModelMetrics>) {
+        tableConfusionComparison.removeAllViews()
+        
+        val context = requireContext()
+        
+        // Header row with metric names
+        val headerRow = TableRow(context).apply {
+            setBackgroundColor(0xFFF3E5F5.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        headerRow.addView(createHeaderCell("Model"))
+        listOf("TP", "FP", "FN", "TN").forEach {
+            headerRow.addView(createHeaderCell(it))
+        }
+        tableConfusionComparison.addView(headerRow)
+        
+        // Model rows (each model is a row)
+        metrics.forEachIndexed { index, m ->
+            val row = TableRow(context).apply {
+                if (index % 2 == 1) setBackgroundColor(0xFFF5F5F5.toInt())
+                setPadding(4, 4, 4, 4)
+            }
+            
+            row.addView(createModelNameCell(m.shortName))
+            row.addView(createValueCell(m.tp.toString()))
+            row.addView(createValueCell(m.fp.toString()))
+            row.addView(createValueCell(m.fn.toString()))
+            row.addView(createValueCell(m.tn.toString()))
+            
+            tableConfusionComparison.addView(row)
+        }
+    }
+
+    /**
+     * Update safety metrics comparison table
+     * Transposed: Models as rows, Metrics as columns
+     */
+    private fun updateSafetyComparisonTable(metrics: List<ModelMetrics>) {
+        tableSafetyComparison.removeAllViews()
+        
+        val context = requireContext()
+        
+        // Header row with metric names
+        val headerRow = TableRow(context).apply {
+            setBackgroundColor(0xFFFFF3E0.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        headerRow.addView(createHeaderCell("Model"))
+        listOf("Hallucination Rate", "Over-Prediction Rate", "Abstention Accuracy").forEach {
+            headerRow.addView(createHeaderCell(it))
+        }
+        tableSafetyComparison.addView(headerRow)
+        
+        // Model rows (each model is a row)
+        metrics.forEachIndexed { index, m ->
+            val row = TableRow(context).apply {
+                if (index % 2 == 1) setBackgroundColor(0xFFF5F5F5.toInt())
+                setPadding(4, 4, 4, 4)
+            }
+            
+            row.addView(createModelNameCell(m.shortName))
+            row.addView(createValueCell(String.format("%.2f%%", m.hallucinationRate)))
+            row.addView(createValueCell(String.format("%.2f%%", m.overPredictionRate)))
+            row.addView(createValueCell(String.format("%.2f%%", m.abstentionAccuracy)))
+            
+            tableSafetyComparison.addView(row)
+        }
+    }
+
+    /**
+     * Update efficiency metrics comparison table
+     * Transposed: Models as rows, Metrics as columns
+     */
+    private fun updateEfficiencyComparisonTable(metrics: List<ModelMetrics>) {
+        tableEfficiencyComparison.removeAllViews()
+        
+        val context = requireContext()
+        
+        // Header row with metric names
+        val headerRow = TableRow(context).apply {
+            setBackgroundColor(0xFFE3F2FD.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        headerRow.addView(createHeaderCell("Model"))
+        listOf("Avg Latency", "Avg TTFT", "Avg ITPS", "Avg OTPS", "Avg OET", "Avg Memory", "Avg Java Heap", "Avg Native Heap").forEach {
+            headerRow.addView(createHeaderCell(it))
+        }
+        tableEfficiencyComparison.addView(headerRow)
+        
+        // Model rows (each model is a row)
+        metrics.forEachIndexed { index, m ->
+            val row = TableRow(context).apply {
+                if (index % 2 == 1) setBackgroundColor(0xFFF5F5F5.toInt())
+                setPadding(4, 4, 4, 4)
+            }
+            
+            row.addView(createModelNameCell(m.shortName))
+            row.addView(createValueCell("${m.avgLatency} ms"))
+            row.addView(createValueCell("${m.avgTTFT} ms"))
+            row.addView(createValueCell("${m.avgITPS} tok/s"))
+            row.addView(createValueCell("${m.avgOTPS} tok/s"))
+            row.addView(createValueCell("${m.avgOET} ms"))
+            row.addView(createValueCell("${m.avgMemory} KB"))
+            row.addView(createValueCell("${m.avgJavaHeap} KB"))
+            row.addView(createValueCell("${m.avgNativeHeap} KB"))
+            
+            tableEfficiencyComparison.addView(row)
+        }
+    }
+
+    /**
+     * Update model ranking table
+     */
+    private fun updateModelRanking(metrics: List<ModelMetrics>) {
+        if (metrics.isEmpty()) {
+            cardModelComparison.visibility = View.GONE
+            return
+        }
+        
+        cardModelComparison.visibility = View.VISIBLE
+        
+        val bestModel = metrics.first()
+        tvRecommendedModel.text = "🏆 ${bestModel.shortName}"
+        
+        val reasons = mutableListOf<String>()
+        val bestF1 = metrics.maxByOrNull { it.microF1 }
+        val bestRecall = metrics.maxByOrNull { it.recall }
+        val bestSafety = metrics.minByOrNull { it.hallucinationRate }
+        
+        if (bestModel == bestRecall) reasons.add("highest recall (${String.format("%.1f%%", bestModel.recall * 100)})")
+        if (bestModel == bestF1) reasons.add("best F1 (${String.format("%.1f%%", bestModel.microF1 * 100)})")
+        if (bestModel == bestSafety) reasons.add("lowest hallucination")
+        
+        tvRecommendationReason.text = if (reasons.isNotEmpty()) {
+            "✓ ${reasons.joinToString(", ")} | Score: ${String.format("%.1f", bestModel.overallScore)}/100"
+        } else {
+            "✓ Best overall balance | Score: ${String.format("%.1f", bestModel.overallScore)}/100"
+        }
+        
+        // Update ranking table
+        tableModelComparison.removeAllViews()
+        
+        val context = requireContext()
+        
+        val headerRow = TableRow(context).apply {
+            setBackgroundColor(0xFFEDE7F6.toInt())
+            setPadding(4, 4, 4, 4)
+        }
+        listOf("Rank", "Model", "F1↑", "Recall↑", "Safe↑", "Score").forEach {
+            headerRow.addView(createHeaderCell(it, 11f))
+        }
+        tableModelComparison.addView(headerRow)
+        
+        metrics.forEachIndexed { index, m ->
+            val rank = index + 1
+            val row = TableRow(context).apply {
+                if (index % 2 == 0) setBackgroundColor(0xFFFFFFFF.toInt())
+                else setBackgroundColor(0xFFF5F5F5.toInt())
+                setPadding(4, 8, 4, 8)
+            }
+            
+            val rankText = when (rank) {
+                1 -> "🥇"
+                2 -> "🥈"
+                3 -> "🥉"
+                else -> "#$rank"
+            }
+            
+            row.addView(createDataCell(rankText, center = true, bold = true))
+            row.addView(createDataCell(m.shortName, bold = rank == 1))
+            row.addView(createDataCell(String.format("%.1f%%", m.microF1 * 100), center = true))
+            row.addView(createDataCell(String.format("%.1f%%", m.recall * 100), center = true))
+            row.addView(createDataCell(String.format("%.0f%%", 100 - m.hallucinationRate), center = true))
+            
+            val scoreColor = when {
+                m.overallScore >= 70 -> 0xFF2E7D32.toInt()
+                m.overallScore >= 50 -> 0xFFFF9800.toInt()
+                else -> 0xFFC62828.toInt()
+            }
+            row.addView(createDataCell(String.format("%.1f", m.overallScore), center = true, bold = true, textColor = scoreColor))
+            
+            tableModelComparison.addView(row)
+        }
+    }
+
+    /**
+     * Update past predictions buttons for each model
+     */
+    private fun updatePastPredictionsButtons() {
+        pastPredictionsContainer.removeAllViews()
+        
+        if (dataByModel.isEmpty()) {
+            val emptyText = TextView(requireContext()).apply {
+                text = "No predictions available"
+                textSize = 14f
+                setTextColor(0xFF757575.toInt())
+                gravity = android.view.Gravity.CENTER
+                setPadding(16, 16, 16, 16)
+            }
+            pastPredictionsContainer.addView(emptyText)
+            return
+        }
+        
+        dataByModel.forEach { (modelName, predictions) ->
+            val shortName = modelName.substringBefore("-Q").substringBefore(".gguf")
+            
+            val button = MaterialButton(requireContext()).apply {
+                text = "📋 $shortName (${predictions.size} items)"
+                textSize = 12f
+                isAllCaps = false
+                cornerRadius = 8
+                strokeWidth = 1
+                strokeColor = ContextCompat.getColorStateList(context, android.R.color.darker_gray)
+                
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                params.setMargins(0, 0, 0, 8)
+                layoutParams = params
+                
+                setOnClickListener {
+                    showPastPredictionsDialog(modelName, predictions)
+                }
+            }
+            pastPredictionsContainer.addView(button)
+        }
+    }
+
+    /**
+     * Show dialog with past predictions for a model
+     */
+    private fun showPastPredictionsDialog(modelName: String, predictions: List<FoodData>) {
+        val dialog = Dialog(requireContext())
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_past_predictions)
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        
+        val shortName = modelName.substringBefore("-Q").substringBefore(".gguf")
+        
+        dialog.findViewById<TextView>(R.id.tvDialogTitle).text = "📜 Past Predictions"
+        dialog.findViewById<TextView>(R.id.tvDialogSubtitle).text = shortName
+        dialog.findViewById<TextView>(R.id.tvPredictionCount).text = "${predictions.size} items"
+        
+        val recyclerView = dialog.findViewById<RecyclerView>(R.id.rvPastPredictions)
+        recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        
+        val adapter = PastPredictionAdapter(predictions.toMutableList())
+        recyclerView.adapter = adapter
+        
+        val etSearch = dialog.findViewById<EditText>(R.id.etSearch)
+        val tvCount = dialog.findViewById<TextView>(R.id.tvPredictionCount)
+        
+        etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val query = s.toString().lowercase()
+                val filtered = if (query.isEmpty()) {
+                    predictions
+                } else {
+                    predictions.filter { 
+                        it.name.lowercase().contains(query) || 
+                        it.ingredients.lowercase().contains(query) 
+                    }
+                }
+                adapter.updateList(filtered)
+                tvCount.text = "${filtered.size} items"
+            }
+        })
+        
+        dialog.findViewById<MaterialButton>(R.id.btnClose).setOnClickListener {
+            dialog.dismiss()
+        }
+        
+        dialog.show()
+    }
+
+    /**
+     * Adapter for past predictions list
+     */
+    inner class PastPredictionAdapter(
+        private var items: MutableList<FoodData>
+    ) : RecyclerView.Adapter<PastPredictionAdapter.ViewHolder>() {
+        
+        inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val tvFoodName: TextView = view.findViewById(R.id.tvFoodName)
+            val tvMatchBadge: TextView = view.findViewById(R.id.tvMatchBadge)
+            val tvIngredientsPreview: TextView = view.findViewById(R.id.tvIngredientsPreview)
+            val tvGroundTruth: TextView = view.findViewById(R.id.tvGroundTruth)
+            val tvPredicted: TextView = view.findViewById(R.id.tvPredicted)
+            val tvConfusionMatrix: TextView = view.findViewById(R.id.tvConfusionMatrix)
+            val tvLatency: TextView = view.findViewById(R.id.tvLatency)
+        }
+        
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_past_prediction, parent, false)
+            return ViewHolder(view)
+        }
+        
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val food = items[position]
+            
+            holder.tvFoodName.text = food.name
+            holder.tvIngredientsPreview.text = food.ingredients.take(100) + if (food.ingredients.length > 100) "..." else ""
+            holder.tvGroundTruth.text = if (food.allergensMapped.isBlank()) "EMPTY" else food.allergensMapped
+            holder.tvPredicted.text = if (food.predictedAllergens.isBlank()) "EMPTY" else food.predictedAllergens
+            
+            val isMatch = food.qualityMetrics?.isExactMatch ?: false
+            holder.tvMatchBadge.text = if (isMatch) "✓ Match" else "✗ Mismatch"
+            holder.tvMatchBadge.setBackgroundResource(
+                if (isMatch) R.drawable.score_badge_background else R.drawable.search_background
+            )
+            holder.tvMatchBadge.setTextColor(if (isMatch) 0xFF388E3C.toInt() else 0xFFD32F2F.toInt())
+            
+            food.qualityMetrics?.let { qm ->
+                holder.tvConfusionMatrix.text = "TP:${qm.truePositives} FP:${qm.falsePositives} FN:${qm.falseNegatives} TN:${qm.trueNegatives}"
+            }
+            
+            holder.tvLatency.text = "⏱ ${food.metrics?.latencyMs ?: 0}ms"
+        }
+        
+        override fun getItemCount() = items.size
+        
+        fun updateList(newList: List<FoodData>) {
+            items.clear()
+            items.addAll(newList)
+            notifyDataSetChanged()
+        }
+    }
+
+    // Helper methods for table cells
+    private fun createHeaderCell(text: String, textSize: Float = 12f): TextView {
+        return TextView(requireContext()).apply {
+            this.text = text
+            this.textSize = textSize
+            setTypeface(null, Typeface.BOLD)
+            setPadding(12, 8, 12, 8)
+            gravity = android.view.Gravity.CENTER
+            minWidth = 80
+        }
+    }
+    
+    private fun createModelNameCell(text: String): TextView {
+        return TextView(requireContext()).apply {
+            this.text = text
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(12, 8, 12, 8)
+            minWidth = 100
+            setTextColor(0xFF1565C0.toInt())
+        }
+    }
+    
+    private fun createValueCell(text: String): TextView {
+        return TextView(requireContext()).apply {
+            this.text = text
+            textSize = 11f
+            setPadding(12, 8, 12, 8)
+            gravity = android.view.Gravity.CENTER
+            minWidth = 80
+        }
+    }
+
+    private fun createMetricRow(metricName: String, values: List<String>, alternate: Boolean): TableRow {
+        val context = requireContext()
+        val row = TableRow(context).apply {
+            if (alternate) setBackgroundColor(0xFFF5F5F5.toInt())
+            setPadding(4, 4, 4, 4)
+        }
+        
+        row.addView(TextView(context).apply {
+            text = metricName
+            textSize = 11f
+            setPadding(12, 8, 12, 8)
+            minWidth = 120
+        })
+        
+        values.forEach { value ->
+            row.addView(TextView(context).apply {
+                text = value
+                textSize = 11f
+                setPadding(12, 8, 12, 8)
+                gravity = android.view.Gravity.CENTER
+                minWidth = 80
+                setTypeface(null, Typeface.NORMAL)
+            })
+        }
+        
+        return row
+    }
+
+    private fun createDataCell(
+        text: String, 
+        center: Boolean = false, 
+        bold: Boolean = false,
+        textColor: Int? = null
+    ): TextView {
+        return TextView(requireContext()).apply {
+            this.text = text
+            textSize = 10f
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setPadding(6, 6, 6, 6)
+            if (center) gravity = android.view.Gravity.CENTER
+            minWidth = 50
+            textColor?.let { setTextColor(it) }
+        }
     }
 
     private fun isAllergenInIngredients(allergen: String, ingredients: String): Boolean {
@@ -549,7 +948,7 @@ class DashboardFragment : Fragment() {
                 btnExport.isEnabled = false
                 android.widget.Toast.makeText(
                     requireContext(),
-                    "Exporting data to Excel...",
+                    "Preparing data for sharing...",
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
 
@@ -576,21 +975,8 @@ class DashboardFragment : Fragment() {
                     return@launch
                 }
 
-                val exportResult = ExcelExporter.exportToExcel(requireContext(), data)
-
-                if (exportResult.isSuccess) {
-                    android.widget.Toast.makeText(
-                        requireContext(),
-                        "✅ Exported to: ${exportResult.getOrNull()}",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    android.widget.Toast.makeText(
-                        requireContext(),
-                        "❌ Export failed: ${exportResult.exceptionOrNull()?.message}",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
-                }
+                // Create file and share
+                shareExcelFile(data)
 
             } catch (e: Exception) {
                 android.widget.Toast.makeText(
@@ -598,243 +984,72 @@ class DashboardFragment : Fragment() {
                     "❌ Export error: ${e.message}",
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
-            } finally {
                 btnExport.isEnabled = true
             }
         }
     }
-
+    
     /**
-     * Updates the model comparison table with metrics from all models
+     * Create Excel file in cache and share via share sheet
      */
-    private fun updateModelComparison() {
-        if (dataByModel.isEmpty()) {
-            // Need at least 1 model to show ranking
-            cardModelComparison.visibility = View.GONE
-            return
-        }
-        
-        cardModelComparison.visibility = View.VISIBLE
-        
-        // Calculate metrics for each model
-        val modelScores = mutableListOf<ModelScore>()
-        
-        dataByModel.forEach { (modelName, foodList) ->
-            if (foodList.isNotEmpty()) {
-                val score = calculateModelScore(modelName, foodList)
-                modelScores.add(score)
-            }
-        }
-        
-        if (modelScores.isEmpty()) {
-            cardModelComparison.visibility = View.GONE
-            return
-        }
-        
-        // Sort by overall score (highest first)
-        modelScores.sortByDescending { it.overallScore }
-        
-        // Update recommended model
-        val bestModel = modelScores.first()
-        tvRecommendedModel.text = "🏆 ${bestModel.shortName}"
-        
-        // Generate recommendation reason
-        val reason = buildRecommendationReason(bestModel, modelScores)
-        tvRecommendationReason.text = reason
-        
-        // Update comparison table
-        updateComparisonTable(modelScores)
-    }
-
-    /**
-     * Calculate comprehensive score for a model
-     */
-    private fun calculateModelScore(modelName: String, foodList: List<FoodData>): ModelScore {
-        var totalTP = 0
-        var totalFP = 0
-        var totalFN = 0
-        var hallucinationCount = 0
-        
-        val perAllergenCounts = allAllergens.associateWith {
-            mutableMapOf("tp" to 0, "fp" to 0, "fn" to 0, "tn" to 0)
-        }.toMutableMap()
-        
-        foodList.forEach { food ->
-            food.qualityMetrics?.let { qm ->
-                totalTP += qm.truePositives
-                totalFP += qm.falsePositives
-                totalFN += qm.falseNegatives
+    private fun shareExcelFile(data: Map<String, List<FoodData>>) {
+        try {
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+            val fileName = "FoodAllergen_Predictions_$timestamp.xlsx"
+            
+            // Create exports directory in cache
+            val exportsDir = File(requireContext().cacheDir, "exports")
+            if (!exportsDir.exists()) {
+                exportsDir.mkdirs()
             }
             
-            val predSet = normalizeAllergenString(food.predictedAllergens)
-            val truthSet = normalizeAllergenString(food.allergensMapped)
+            // Clean up old export files (keep only last 5)
+            exportsDir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
             
-            allAllergens.forEach { allergen ->
-                val inPred = allergen in predSet
-                val inTruth = allergen in truthSet
-                when {
-                    inPred && inTruth -> perAllergenCounts[allergen]!!["tp"] = perAllergenCounts[allergen]!!["tp"]!! + 1
-                    inPred && !inTruth -> perAllergenCounts[allergen]!!["fp"] = perAllergenCounts[allergen]!!["fp"]!! + 1
-                    !inPred && inTruth -> perAllergenCounts[allergen]!!["fn"] = perAllergenCounts[allergen]!!["fn"]!! + 1
-                    else -> perAllergenCounts[allergen]!!["tn"] = perAllergenCounts[allergen]!!["tn"]!! + 1
-                }
+            val file = File(exportsDir, fileName)
+            
+            // Export to file
+            val exportResult = ExcelExporter.exportToFile(requireContext(), file, data)
+            
+            if (exportResult.isFailure) {
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    "❌ Export failed: ${exportResult.exceptionOrNull()?.message}",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                btnExport.isEnabled = true
+                return
             }
             
-            if (hasHallucination(food.predictedAllergens, food.ingredients)) {
-                hallucinationCount++
-            }
-        }
-        
-        val n = foodList.size
-        
-        // Calculate metrics
-        val microF1 = if (2 * totalTP + totalFP + totalFN > 0) {
-            (2.0 * totalTP) / (2.0 * totalTP + totalFP + totalFN)
-        } else 0.0
-        
-        val recall = if (totalTP + totalFN > 0) {
-            totalTP.toDouble() / (totalTP + totalFN)
-        } else 0.0
-        
-        val hallucinationRate = if (n > 0) (hallucinationCount.toDouble() / n) * 100.0 else 0.0
-        val safetyScore = 100.0 - hallucinationRate
-        
-        // Overall score: Weighted combination
-        // - Recall (40%): Critical for allergen safety - must not miss allergens
-        // - Micro F1 (35%): Overall prediction quality
-        // - Safety (25%): Avoid hallucinations
-        val overallScore = (recall * 40) + (microF1 * 35) + (safetyScore / 100.0 * 25)
-        
-        val shortName = modelName.substringBefore("-Q").substringBefore(".gguf")
-        
-        return ModelScore(
-            modelName = modelName,
-            shortName = shortName,
-            microF1 = microF1,
-            recall = recall,
-            safetyScore = safetyScore,
-            overallScore = overallScore,
-            sampleCount = n
-        )
-    }
-
-    /**
-     * Build recommendation reason text
-     */
-    private fun buildRecommendationReason(best: ModelScore, all: List<ModelScore>): String {
-        // If only one model, show its metrics
-        if (all.size == 1) {
-            return "✓ Recall: ${String.format("%.1f%%", best.recall * 100)} | F1: ${String.format("%.1f%%", best.microF1 * 100)} | Score: ${String.format("%.1f", best.overallScore)}/100"
-        }
-        
-        val reasons = mutableListOf<String>()
-        
-        // Check if best in each category
-        val bestF1 = all.maxByOrNull { it.microF1 }
-        val bestRecall = all.maxByOrNull { it.recall }
-        val bestSafety = all.maxByOrNull { it.safetyScore }
-        
-        if (best == bestRecall) {
-            reasons.add("highest recall (${String.format("%.1f%%", best.recall * 100)})")
-        }
-        if (best == bestF1) {
-            reasons.add("best F1 score (${String.format("%.1f%%", best.microF1 * 100)})")
-        }
-        if (best == bestSafety) {
-            reasons.add("lowest hallucination rate")
-        }
-        
-        return if (reasons.isNotEmpty()) {
-            "✓ ${reasons.joinToString(", ")} | Score: ${String.format("%.1f", best.overallScore)}/100"
-        } else {
-            "✓ Best overall balance across metrics | Score: ${String.format("%.1f", best.overallScore)}/100"
-        }
-    }
-
-    /**
-     * Update the comparison table with model data - showing all models with their rank
-     */
-    private fun updateComparisonTable(scores: List<ModelScore>) {
-        // Remove all rows except header (index 0)
-        while (tableModelComparison.childCount > 1) {
-            tableModelComparison.removeViewAt(1)
-        }
-        
-        val context = requireContext()
-        val bestScore = scores.firstOrNull()
-        
-        // Add all models with their rank
-        scores.forEachIndexed { index, score ->
-            val rank = index + 1 // 1-based ranking
-            val row = TableRow(context).apply {
-                if (index % 2 == 0) {
-                    setBackgroundColor(ContextCompat.getColor(context, android.R.color.white))
-                } else {
-                    setBackgroundColor(0xFFF5F5F5.toInt())
-                }
-                setPadding(4, 8, 4, 8)
+            // Get URI via FileProvider
+            val uri = FileProvider.getUriForFile(
+                requireContext(),
+                "${requireContext().packageName}.fileprovider",
+                file
+            )
+            
+            // Create share intent
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Food Allergen Prediction Results")
+                putExtra(Intent.EXTRA_TEXT, "Attached are the food allergen prediction results exported from the Food Allergen app.")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             
-            // Rank column with medal emoji for top 3
-            val rankText = when (rank) {
-                1 -> "🥇"
-                2 -> "🥈"
-                3 -> "🥉"
-                else -> "#$rank"
-            }
-            row.addView(createTableCell(context, rankText, Typeface.BOLD, 10f, true))
+            // Show share sheet
+            startActivity(Intent.createChooser(shareIntent, "Share Excel File"))
             
-            // Model name column
-            val isBest = score == bestScore
-            row.addView(createTableCell(context, score.shortName, 
-                if (isBest) Typeface.BOLD else Typeface.NORMAL, 
-                10f))
+            btnExport.isEnabled = true
             
-            // F1 column
-            val f1Text = String.format("%.1f%%", score.microF1 * 100)
-            row.addView(createTableCell(context, f1Text, Typeface.NORMAL, 10f, true))
-            
-            // Recall column
-            val recallText = String.format("%.1f%%", score.recall * 100)
-            row.addView(createTableCell(context, recallText, Typeface.NORMAL, 10f, true))
-            
-            // Safety column
-            val safetyText = String.format("%.0f%%", score.safetyScore)
-            row.addView(createTableCell(context, safetyText, Typeface.NORMAL, 10f, true))
-            
-            // Overall score column
-            val scoreText = String.format("%.1f", score.overallScore)
-            val scoreColor = when {
-                score.overallScore >= 70 -> 0xFF2E7D32.toInt() // Green
-                score.overallScore >= 50 -> 0xFFFF9800.toInt() // Orange
-                else -> 0xFFC62828.toInt() // Red
-            }
-            row.addView(createTableCell(context, scoreText, Typeface.BOLD, 10f, true, scoreColor))
-            
-            tableModelComparison.addView(row)
-        }
-    }
-
-    /**
-     * Helper to create table cells
-     */
-    private fun createTableCell(
-        context: android.content.Context, 
-        text: String, 
-        typeface: Int = Typeface.NORMAL,
-        textSize: Float = 12f,
-        center: Boolean = false,
-        textColor: Int? = null
-    ): TextView {
-        return TextView(context).apply {
-            this.text = text
-            this.setTypeface(null, typeface)
-            this.textSize = textSize
-            this.setPadding(6, 6, 6, 6)
-            if (center) {
-                this.gravity = android.view.Gravity.CENTER
-            }
-            textColor?.let { this.setTextColor(it) }
+        } catch (e: Exception) {
+            Log.e("DashboardFragment", "Error sharing file", e)
+            android.widget.Toast.makeText(
+                requireContext(),
+                "❌ Share error: ${e.message}",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            btnExport.isEnabled = true
         }
     }
 }
