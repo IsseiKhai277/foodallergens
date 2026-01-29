@@ -57,7 +57,7 @@ std::string runModel(const std::string& prompt, const std::string& model_path) {
 
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
                         "runModel() started with model: %s", model_path.c_str());
-    
+
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
                         "Prompt received: %s", prompt.c_str());
 
@@ -136,21 +136,21 @@ std::string runModel(const std::string& prompt, const std::string& model_path) {
     // ================= Sampler =================
     // Create a sampler chain with temperature, top-p, and repetition penalty
     llama_sampler* sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    
+
     // Add repetition penalty to prevent repeating allergen names
     llama_sampler_chain_add(sampler, llama_sampler_init_penalties(
-        64,      // last_n_tokens: consider last 64 tokens for penalty
-        1.2f,    // repeat_penalty: penalize repetition (1.0 = no penalty, higher = more penalty)
-        0.0f,    // freq_penalty
-        0.0f     // presence_penalty
+            64,      // last_n_tokens: consider last 64 tokens for penalty
+            1.2f,    // repeat_penalty: penalize repetition (1.0 = no penalty, higher = more penalty)
+            0.0f,    // freq_penalty
+            0.0f     // presence_penalty
     ));
-    
+
     // Add temperature sampling (0.1 = more focused, 1.0 = more random)
     llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.1f));
-    
+
     // Add top-p sampling for diversity
     llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.95f, 1));
-    
+
     // Add greedy as fallback
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
 
@@ -195,7 +195,7 @@ std::string runModel(const std::string& prompt, const std::string& model_path) {
 
         if (llama_vocab_is_eog(vocab, token)) {
             __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                                "EOG token detected at position %d (generated %d tokens)", 
+                                "EOG token detected at position %d (generated %d tokens)",
                                 n_pos, generated_tokens);
             break;
         }
@@ -244,7 +244,7 @@ std::string runModel(const std::string& prompt, const std::string& model_path) {
     oet_ms = gen_ms;
 
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
-                        "Generation complete: %d tokens in %ld ms (OTPS=%ld)", 
+                        "Generation complete: %d tokens in %ld ms (OTPS=%ld)",
                         generated_tokens, gen_ms, otps);
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
                         "Raw model output: %s", output.c_str());
@@ -260,20 +260,30 @@ std::string runModel(const std::string& prompt, const std::string& model_path) {
     std::string output_lower = output;
     std::transform(output_lower.begin(), output_lower.end(), output_lower.begin(), ::tolower);
 
-    // Check if output explicitly says EMPTY (case insensitive)
-    if (output_lower.find("empty") != std::string::npos && 
-        output_lower.find("not empty") == std::string::npos) {
+    // Extract the first line or text before delimiters like |, <, newlines
+    std::string first_response = output_lower;
+    size_t delimiter_pos = first_response.find_first_of("|\n<");
+    if (delimiter_pos != std::string::npos) {
+        first_response = first_response.substr(0, delimiter_pos);
+    }
+
+    // Trim whitespace
+    first_response.erase(0, first_response.find_first_not_of(" \t\r\n"));
+    first_response.erase(first_response.find_last_not_of(" \t\r\n") + 1);
+
+    // Check if the first response is explicitly "empty" and nothing else
+    if (first_response == "empty") {
         __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
                             "Filtered output (Rule 2 applied): %s", "EMPTY");
         output = "EMPTY";
     } else {
-        // Extract allergens by searching for each allowed allergen in the text
+        // Extract allergens by searching for each allowed allergen in the first response
         std::vector<std::string> detected;
         std::set<std::string> detected_set; // to avoid duplicates
-        
+
         for (const auto& allergen : ALLOWED_ALLERGENS) {
-            // Check if allergen appears in the output
-            if (output_lower.find(allergen) != std::string::npos) {
+            // Check if allergen appears in the first response
+            if (first_response.find(allergen) != std::string::npos) {
                 if (detected_set.find(allergen) == detected_set.end()) {
                     detected.push_back(allergen);
                     detected_set.insert(allergen);
